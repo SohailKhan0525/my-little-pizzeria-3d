@@ -76,7 +76,8 @@ func _tint_customer_outfit(root: Node) -> void:
 func _apply_tint_recursive(node: Node, col: Color) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
-		if "Torso" in mi.name or "Arm" in mi.name:
+		var mesh_name: String = String(mi.name)
+		if mesh_name.contains("Torso") or mesh_name.contains("Arm"):
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = col
 			mat.roughness = 0.6

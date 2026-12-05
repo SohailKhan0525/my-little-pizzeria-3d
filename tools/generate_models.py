@@ -8,7 +8,7 @@ import math
 import os
 import bpy
 import bmesh
-from mathutils import Euler, Matrix
+from mathutils import Euler
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -17,7 +17,12 @@ os.makedirs(OUT_DIR, exist_ok=True)
 
 
 def clear_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for mesh in list(bpy.data.meshes):
+        bpy.data.meshes.remove(mesh, do_unlink=True)
+    for mat in list(bpy.data.materials):
+        bpy.data.materials.remove(mat, do_unlink=True)
 
 
 def make_mat(name, color, roughness=0.55, metallic=0.0, emission=None, emission_strength=0.0):
@@ -44,7 +49,7 @@ def _finish_mesh(bm, name, mat, smooth=True):
     if smooth and len(mesh.polygons) > 0:
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
     obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
+    bpy.context.scene.collection.objects.link(obj)
     obj.data.materials.append(mat)
     return obj
 
@@ -150,21 +155,16 @@ def build_chibi_character(outfit_color, apron_color, hat_style, hair_color, acce
     m_hair = make_mat("Hair", hair_color, roughness=0.7)
     m_accent = make_mat("Accent", accent_color, roughness=0.45)
 
-    # Shoes & legs (Z-up in Blender, facing -Y so glTF export faces +Z in Godot)
     for side in (-1, 1):
         x = side * 0.14
         objs.append(add_box(f"Shoe_{side}", (0.16, 0.24, 0.11), (x, -0.03, 0.055), m_shoe, bevel=0.03))
         objs.append(add_cyl(f"Leg_{side}", 0.075, 0.085, 0.34, (x, 0.0, 0.26), m_pants))
 
-    # Torso
     objs.append(add_cyl("Torso", 0.27, 0.22, 0.52, (0.0, 0.0, 0.66), m_outfit))
     objs.append(add_box("ApronFront", (0.36, 0.08, 0.44), (0.0, -0.22, 0.62), m_apron, bevel=0.02))
-
-    # Neckerchief / Bow tie accent
     objs.append(add_torus("Collar", 0.16, 0.045, (0.0, 0.0, 0.92), m_accent))
     objs.append(add_box("AccentKnot", (0.14, 0.07, 0.09), (0.0, -0.18, 0.90), m_accent, bevel=0.02))
 
-    # Arms slightly angled forward to carry pizza stacks
     for side in (-1, 1):
         objs.append(
             add_cyl(
@@ -179,16 +179,13 @@ def build_chibi_character(outfit_color, apron_color, hat_style, hair_color, acce
         )
         objs.append(add_sphere(f"Hand_{side}", 0.075, (side * 0.28, -0.26, 0.62), m_skin))
 
-    # Head
     objs.append(add_sphere("Head", 0.28, (0.0, 0.0, 1.19), m_skin, scale=(1.0, 0.96, 0.98)))
 
-    # Face features (front is -Y in Blender -> +Z in Godot)
     for side in (-1, 1):
         objs.append(add_sphere(f"Eye_{side}", 0.036, (side * 0.10, -0.25, 1.22), m_eye))
         objs.append(add_sphere(f"Blush_{side}", 0.042, (side * 0.16, -0.22, 1.15), m_blush, scale=(1.2, 0.4, 0.7)))
 
     if hat_style == "chef":
-        # Chef mustache + classic white toque hat
         for side in (-1, 1):
             objs.append(
                 add_sphere(
@@ -217,7 +214,6 @@ def build_chibi_character(outfit_color, apron_color, hat_style, hair_color, acce
         objs.append(add_sphere("CapDome", 0.27, (0.0, 0.01, 1.32), m_cap, scale=(1.02, 1.04, 0.68)))
         objs.append(add_box("CapBrim", (0.34, 0.22, 0.04), (0.0, -0.22, 1.34), m_cap, bevel=0.015))
     else:
-        # Customer hair cap
         objs.append(add_sphere("HairTop", 0.29, (0.0, 0.03, 1.27), m_hair, scale=(1.03, 1.03, 0.84)))
         objs.append(add_sphere("HairBang", 0.12, (-0.11, -0.20, 1.37), m_hair, scale=(1.3, 0.7, 0.6)))
 
@@ -276,11 +272,8 @@ def gen_brick_oven():
         emission_strength=4.5,
     )
 
-    # Pedestal & hearth counter
     objs.append(add_box("BasePlinth", (1.80, 1.55, 0.82), (0.0, 0.0, 0.41), m_stone, bevel=0.04))
     objs.append(add_box("HearthSlab", (1.96, 1.72, 0.14), (0.0, -0.04, 0.88), m_stone, bevel=0.03))
-
-    # Firewood logs tucked in lower niche
     objs.append(add_box("LogNiche", (1.10, 0.35, 0.42), (0.0, -0.64, 0.28), m_dark))
     for i in range(4):
         objs.append(
@@ -296,22 +289,14 @@ def gen_brick_oven():
             )
         )
 
-    # Terracotta brick dome
     objs.append(add_sphere("BrickDome", 0.84, (0.0, 0.05, 1.00), m_brick, scale=(1.0, 0.94, 0.92), u=22, v=14))
-    # Stone arch tunnel facing -Y (+Z in Godot)
     objs.append(add_box("ArchSurround", (0.86, 0.56, 0.62), (0.0, -0.66, 1.24), m_stone, bevel=0.06))
     objs.append(add_box("OvenMouth", (0.60, 0.52, 0.42), (0.0, -0.72, 1.18), m_dark, bevel=0.04))
-
-    # Glowing coals / flame core
     objs.append(add_sphere("FireCore", 0.22, (0.0, -0.58, 1.08), m_fire, scale=(1.2, 0.7, 0.8)))
     objs.append(add_sphere("FireTongueL", 0.12, (-0.14, -0.60, 1.14), m_fire, scale=(0.8, 0.6, 1.3)))
     objs.append(add_sphere("FireTongueR", 0.12, (0.14, -0.60, 1.16), m_fire, scale=(0.8, 0.6, 1.2)))
-
-    # Iron chimney flue
     objs.append(add_cyl("ChimneyPipe", 0.14, 0.13, 0.95, (0.0, -0.45, 2.02), m_iron))
     objs.append(add_cyl("ChimneyCap", 0.24, 0.08, 0.14, (0.0, -0.45, 2.54), m_iron))
-
-    # Wooden front shelf
     objs.append(add_box("PrepLedge", (1.50, 0.42, 0.08), (0.0, -0.98, 0.85), m_wood, bevel=0.02))
 
     export_glb("brick_oven.glb", objs)
@@ -335,13 +320,9 @@ def gen_serving_counter():
     objs.append(add_box("CounterBody", (2.60, 0.92, 0.90), (0.0, 0.0, 0.45), m_wood, bevel=0.03))
     objs.append(add_box("CounterStripe", (2.64, 0.95, 0.12), (0.0, 0.0, 0.72), m_trim, bevel=0.015))
     objs.append(add_box("MarbleTop", (2.72, 1.04, 0.10), (0.0, 0.0, 0.95), m_marble, bevel=0.025))
-
-    # Cash register on right end
     objs.append(add_box("RegisterBase", (0.46, 0.42, 0.16), (0.82, 0.02, 1.08), m_brass, bevel=0.02))
     objs.append(add_box("RegisterTop", (0.38, 0.28, 0.24), (0.82, 0.08, 1.24), m_brass, bevel=0.02))
     objs.append(add_box("RegisterDisplay", (0.28, 0.04, 0.11), (0.82, -0.07, 1.26), m_screen))
-
-    # Pizza warmer tray on left end
     objs.append(add_box("TrayBase", (0.88, 0.72, 0.05), (-0.65, 0.0, 1.025), m_brass, bevel=0.015))
 
     export_glb("serving_counter.glb", objs)
@@ -355,7 +336,6 @@ def gen_dining_table():
     m_red = make_mat("TableAccent", (0.84, 0.20, 0.18), roughness=0.65)
     m_gold = make_mat("CandleGlass", (0.98, 0.78, 0.28), roughness=0.25, emission=(1.0, 0.72, 0.22), emission_strength=1.5)
 
-    # Pedestal & round tabletop
     objs.append(add_cyl("TableFoot", 0.34, 0.18, 0.08, (0.0, 0.0, 0.04), m_wood))
     objs.append(add_cyl("TablePole", 0.07, 0.07, 0.72, (0.0, 0.0, 0.42), m_wood))
     objs.append(add_cyl("TableTop", 0.72, 0.72, 0.08, (0.0, 0.0, 0.78), m_cloth, segs=24))
@@ -363,7 +343,6 @@ def gen_dining_table():
     objs.append(add_box("TableRunner", (1.36, 0.34, 0.09), (0.0, 0.0, 0.785), m_red, bevel=0.015))
     objs.append(add_cyl("Candle", 0.05, 0.05, 0.12, (0.0, 0.0, 0.88), m_gold, segs=12))
 
-    # Two bistro chairs on -X and +X
     for side in (-1, 1):
         cx = side * 1.02
         objs.append(add_box(f"ChairSeat_{side}", (0.44, 0.44, 0.06), (cx, 0.0, 0.45), m_wood, bevel=0.015))
@@ -468,6 +447,11 @@ def gen_pizzeria_plant():
 
 
 def main():
+    try:
+        bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
+    except Exception:
+        pass
+
     generators = [
         gen_chef_player,
         gen_customer,
