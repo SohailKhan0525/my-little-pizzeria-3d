@@ -1,0 +1,10 @@
+.godot/
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+assets/models/*.glb
+assets/models/*.glb.import
+*.tmp
+.DS_Store
